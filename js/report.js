@@ -381,162 +381,116 @@ function updateOccurrenceBars(records) {
 
 
 /* ========================================
-   오후 수면과 증상 비교
+   기상 시간
 ======================================== */
 
-function getSleepComparisonData(
-    records,
-    dailyRecords
-) {
-
-    const sleepDays = {
-        slept: [],
-        didNotSleep: []
-    };
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 
-    dailyRecords.forEach(record => {
+function timeToMinutes(value) {
 
-        const dateKey = record.date;
+    const match = /^(\d{1,2}):(\d{2})/.exec(value || "");
 
-        if (!dateKey) {
-            return;
-        }
+    if (!match) {
+        return null;
+    }
 
-        if (record.postLunchSleep === true) {
-
-            sleepDays.slept.push(dateKey);
-
-        } else if (record.postLunchSleep === false) {
-
-            sleepDays.didNotSleep.push(dateKey);
-
-        }
-
-    });
+    return Number(match[1]) * 60 + Number(match[2]);
+}
 
 
-    const afternoonRecordsByDate = {};
+function minutesToTime(minutes) {
 
+    const hour = Math.floor(minutes / 60) % 24;
+    const minute = minutes % 60;
+
+    return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+
+function getWakeStats(records, dailyRecords) {
+
+    const symptomCounts = {};
 
     records.forEach(record => {
 
         const date = getRecordDate(record.startedAt);
 
-        if (!date || date.getHours() < 13) {
+        if (!date) {
             return;
         }
 
-        const dateKey = getDateKey(date);
+        const key = getDateKey(date);
 
-        if (!afternoonRecordsByDate[dateKey]) {
-            afternoonRecordsByDate[dateKey] = [];
-        }
-
-        afternoonRecordsByDate[dateKey].push(record);
-
+        symptomCounts[key] = (symptomCounts[key] || 0) + 1;
     });
 
 
-    function calculateStats(dateKeys) {
+    const entries = dailyRecords
+        .filter(record =>
+            record.date &&
+            timeToMinutes(record.wakeTime) !== null
+        )
+        .map(record => {
 
-        const totalDays = dateKeys.length;
+            const minutes = timeToMinutes(record.wakeTime);
 
-        let occurrenceDays = 0;
-        let totalSymptoms = 0;
-        let totalDuration = 0;
+            return {
+                date: record.date,
+                day: Number(record.date.slice(8, 10)),
+                weekday: new Date(`${record.date}T00:00:00`).getDay(),
+                minutes,
+                wakeTime: minutesToTime(minutes),
+                symptomCount: symptomCounts[record.date] || 0
+            };
+        })
+        .sort((a, b) => a.date.localeCompare(b.date));
 
-        dateKeys.forEach(dateKey => {
 
-            const recordsForDay =
-                afternoonRecordsByDate[dateKey] || [];
-
-            if (recordsForDay.length > 0) {
-
-                occurrenceDays++;
-
-                totalSymptoms += recordsForDay.length;
-
-                recordsForDay.forEach(record => {
-
-                    totalDuration +=
-                        Number(record.duration) || 0;
-
-                });
-
-            }
-
-        });
-
+    if (entries.length === 0) {
 
         return {
-
-            totalDays,
-
-            occurrenceDays,
-
-            occurrenceRate:
-                totalDays > 0
-                    ? Math.round(
-                        occurrenceDays / totalDays * 100
-                    )
-                    : 0,
-
-            totalSymptoms,
-
-            averageSymptoms:
-                totalDays > 0
-                    ? totalSymptoms / totalDays
-                    : 0,
-
-            averageDuration:
-                totalSymptoms > 0
-                    ? Math.round(
-                        totalDuration / totalSymptoms
-                    )
-                    : 0
-
+            entries,
+            count: 0,
+            average: null,
+            earliest: null,
+            latest: null
         };
-
     }
 
 
-    return {
-        slept: calculateStats(sleepDays.slept),
-        didNotSleep: calculateStats(sleepDays.didNotSleep)
-    };
+    const minutesList = entries.map(entry => entry.minutes);
 
+    const average = Math.round(
+        minutesList.reduce((sum, value) => sum + value, 0) /
+        minutesList.length
+    );
+
+    return {
+        entries,
+        count: entries.length,
+        average: minutesToTime(average),
+        earliest: minutesToTime(Math.min(...minutesList)),
+        latest: minutesToTime(Math.max(...minutesList))
+    };
 }
 
 
-function updateSleepComparison(
-    records,
-    dailyRecords
-) {
+function updateWakeSection(records, dailyRecords) {
 
-    const container =
-        document.getElementById("sleepComparison");
+    const summary = document.getElementById("wakeSummary");
+    const list = document.getElementById("wakeList");
 
-    container.innerHTML = "";
+    summary.innerHTML = "";
+    list.innerHTML = "";
 
+    const stats = getWakeStats(records, dailyRecords);
 
-    const {
-        slept: sleptStats,
-        didNotSleep: didNotSleepStats
-    } = getSleepComparisonData(
-        records,
-        dailyRecords
-    );
+    if (stats.count === 0) {
 
-
-    if (
-        sleptStats.totalDays === 0 &&
-        didNotSleepStats.totalDays === 0
-    ) {
-
-        container.innerHTML = `
+        summary.innerHTML = `
             <div class="report-empty">
-                오후 수면 기록이 없습니다.
+                기상 시간 기록이 없습니다.
             </div>
         `;
 
@@ -544,242 +498,70 @@ function updateSleepComparison(
     }
 
 
-    container.innerHTML = `
+    summary.innerHTML = `
+        <div class="report-stats">
 
-        <div
-            style="
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 10px;
-                margin-bottom: 12px;
-            "
-        >
-
-            <div
-                style="
-                    border: 1px solid #e5e5e5;
-                    border-radius: 14px;
-                    padding: 16px;
-                    background: #fff;
-                "
-            >
-
-                <div
-                    style="
-                        font-size: 13px;
-                        color: #777;
-                        margin-bottom: 12px;
-                    "
-                >
-                    수면함
-                </div>
-
-                <div
-                    style="
-                        font-size: 24px;
-                        font-weight: 700;
-                        margin-bottom: 4px;
-                    "
-                >
-                    ${sleptStats.occurrenceRate}%
-                </div>
-
-                <div
-                    style="
-                        font-size: 12px;
-                        color: #777;
-                    "
-                >
-                    오후 증상 발생률
-                </div>
-
+            <div class="report-stat">
+                <span>평균 기상</span>
+                <strong>${stats.average}</strong>
             </div>
 
+            <div class="report-stat">
+                <span>가장 이른</span>
+                <strong>${stats.earliest}</strong>
+            </div>
 
-            <div
-                style="
-                    border: 1px solid #e5e5e5;
-                    border-radius: 14px;
-                    padding: 16px;
-                    background: #fff;
-                "
-            >
-
-                <div
-                    style="
-                        font-size: 13px;
-                        color: #777;
-                        margin-bottom: 12px;
-                    "
-                >
-                    수면하지 않음
-                </div>
-
-                <div
-                    style="
-                        font-size: 24px;
-                        font-weight: 700;
-                        margin-bottom: 4px;
-                    "
-                >
-                    ${didNotSleepStats.occurrenceRate}%
-                </div>
-
-                <div
-                    style="
-                        font-size: 12px;
-                        color: #777;
-                    "
-                >
-                    오후 증상 발생률
-                </div>
-
+            <div class="report-stat">
+                <span>가장 늦은</span>
+                <strong>${stats.latest}</strong>
             </div>
 
         </div>
-
-
-        <div
-            style="
-                border: 1px solid #e5e5e5;
-                border-radius: 14px;
-                overflow: hidden;
-                background: #fff;
-            "
-        >
-
-            <div
-                style="
-                    display: grid;
-                    grid-template-columns: 1.3fr 1fr 1fr;
-                    padding: 13px 14px;
-                    background: #f7f7f7;
-                    font-size: 12px;
-                    color: #777;
-                "
-            >
-
-                <span></span>
-
-                <strong style="text-align: center; color: #444;">
-                    수면함
-                </strong>
-
-                <strong style="text-align: center; color: #444;">
-                    수면하지 않음
-                </strong>
-
-            </div>
-
-
-            <div
-                style="
-                    display: grid;
-                    grid-template-columns: 1.3fr 1fr 1fr;
-                    padding: 13px 14px;
-                    border-top: 1px solid #eee;
-                    font-size: 13px;
-                "
-            >
-
-                <span>기록일</span>
-
-                <strong style="text-align: center;">
-                    ${sleptStats.totalDays}일
-                </strong>
-
-                <strong style="text-align: center;">
-                    ${didNotSleepStats.totalDays}일
-                </strong>
-
-            </div>
-
-
-            <div
-                style="
-                    display: grid;
-                    grid-template-columns: 1.3fr 1fr 1fr;
-                    padding: 13px 14px;
-                    border-top: 1px solid #eee;
-                    font-size: 13px;
-                "
-            >
-
-                <span>오후 증상 횟수</span>
-
-                <strong style="text-align: center;">
-                    ${sleptStats.totalSymptoms}회
-                </strong>
-
-                <strong style="text-align: center;">
-                    ${didNotSleepStats.totalSymptoms}회
-                </strong>
-
-            </div>
-
-
-            <div
-                style="
-                    display: grid;
-                    grid-template-columns: 1.3fr 1fr 1fr;
-                    padding: 13px 14px;
-                    border-top: 1px solid #eee;
-                    font-size: 13px;
-                "
-            >
-
-                <span>하루 평균 증상</span>
-
-                <strong style="text-align: center;">
-                    ${sleptStats.averageSymptoms.toFixed(1)}회
-                </strong>
-
-                <strong style="text-align: center;">
-                    ${didNotSleepStats.averageSymptoms.toFixed(1)}회
-                </strong>
-
-            </div>
-
-
-            <div
-                style="
-                    display: grid;
-                    grid-template-columns: 1.3fr 1fr 1fr;
-                    padding: 13px 14px;
-                    border-top: 1px solid #eee;
-                    font-size: 13px;
-                "
-            >
-
-                <span>평균 지속시간</span>
-
-                <strong style="text-align: center;">
-                    ${formatDuration(sleptStats.averageDuration)}
-                </strong>
-
-                <strong style="text-align: center;">
-                    ${formatDuration(didNotSleepStats.averageDuration)}
-                </strong>
-
-            </div>
-
-        </div>
-
-
-        <p
-            style="
-                margin: 12px 2px 0;
-                color: #888;
-                font-size: 12px;
-                line-height: 1.5;
-            "
-        >
-            ※ 수면 기록이 있는 날짜만 비교하며,
-            13시 이후 발생한 증상을 기준으로 계산합니다.
-        </p>
-
     `;
 
+
+    stats.entries.forEach(entry => {
+
+        const row = document.createElement("div");
+
+        row.style.cssText = `
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 11px 2px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+        `;
+
+        const left = document.createElement("span");
+
+        left.textContent =
+            `${Number(entry.date.slice(5, 7))}/${entry.day} (${WEEKDAYS[entry.weekday]})`;
+
+        const right = document.createElement("span");
+
+        const time = document.createElement("strong");
+
+        time.textContent = entry.wakeTime;
+
+        right.append(time);
+
+        if (entry.symptomCount > 0) {
+
+            const count = document.createElement("span");
+
+            count.style.cssText =
+                "margin-left: 10px; color: #888; font-size: 12px;";
+
+            count.textContent = `증상 ${entry.symptomCount}회`;
+
+            right.append(count);
+        }
+
+        row.append(left, right);
+
+        list.appendChild(row);
+    });
 }
 
 
@@ -1171,13 +953,7 @@ function createPdfReport(records, dailyRecords) {
     const typeList = getTypeCounts(records);
 
 
-    const {
-        slept,
-        didNotSleep
-    } = getSleepComparisonData(
-        records,
-        dailyRecords
-    );
+    const wake = getWakeStats(records, dailyRecords);
 
 
     /* 일별 그래프 */
@@ -1318,66 +1094,33 @@ function createPdfReport(records, dailyRecords) {
         : `<div class="pdf-empty">기록 없음</div>`;
 
 
-    /* 수면 비교 */
+    /* 기상 시간 */
 
-    const sleepHtml = (
+    const wakeHtml = wake.count === 0
 
-        slept.totalDays === 0 &&
-        didNotSleep.totalDays === 0
-
-    )
-
-        ? `
-
-            <div class="pdf-empty">
-                오후 수면 기록 없음
-            </div>
-
-        `
+        ? `<div class="pdf-empty">기상 시간 기록 없음</div>`
 
         : `
 
-            <table class="pdf-sleep-table">
+            <div class="pdf-wake-summary">
 
-                <thead>
+                <div><span>기록일</span><strong>${wake.count}일</strong></div>
+                <div><span>평균</span><strong>${wake.average}</strong></div>
+                <div><span>가장 이른</span><strong>${wake.earliest}</strong></div>
+                <div><span>가장 늦은</span><strong>${wake.latest}</strong></div>
 
-                    <tr>
-                        <th>구분</th>
-                        <th>수면함</th>
-                        <th>수면하지 않음</th>
-                    </tr>
+            </div>
 
-                </thead>
+            <div class="pdf-wake-grid">
 
-                <tbody>
+                ${wake.entries.map(entry => `
+                    <div class="pdf-wake-item">
+                        <span>${entry.day}일(${WEEKDAYS[entry.weekday]})</span>
+                        <strong>${entry.wakeTime}</strong>
+                    </div>
+                `).join("")}
 
-                    <tr>
-                        <td>기록일</td>
-                        <td>${slept.totalDays}일</td>
-                        <td>${didNotSleep.totalDays}일</td>
-                    </tr>
-
-                    <tr>
-                        <td>오후 증상</td>
-                        <td>${slept.totalSymptoms}회</td>
-                        <td>${didNotSleep.totalSymptoms}회</td>
-                    </tr>
-
-                    <tr>
-                        <td>발생률</td>
-                        <td>${slept.occurrenceRate}%</td>
-                        <td>${didNotSleep.occurrenceRate}%</td>
-                    </tr>
-
-                    <tr>
-                        <td>평균 지속시간</td>
-                        <td>${formatDuration(slept.averageDuration)}</td>
-                        <td>${formatDuration(didNotSleep.averageDuration)}</td>
-                    </tr>
-
-                </tbody>
-
-            </table>
+            </div>
 
         `;
 
@@ -1623,30 +1366,50 @@ function createPdfReport(records, dailyRecords) {
                 padding: 2mm 0;
             }
 
-            .pdf-sleep-table {
-                width: 100%;
-                border-collapse: collapse;
-                font-size: 8px;
-                text-align: center;
-                margin-top: 1mm;
+            .pdf-wake-summary {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 1.5mm;
+                margin-bottom: 2.5mm;
             }
 
-            .pdf-sleep-table th {
+            .pdf-wake-summary div {
                 background: #edf5ef;
-                color: #38694a;
-                font-weight: 800;
+                border-radius: 1.5mm;
+                padding: 1.5mm 2mm;
+                display: flex;
+                flex-direction: column;
+                gap: 0.5mm;
             }
 
-            .pdf-sleep-table th,
-            .pdf-sleep-table td {
-                padding: 2mm 1mm;
-                border: 1px solid #dfe7e1;
+            .pdf-wake-summary span {
+                font-size: 7px;
+                color: #66766a;
             }
 
-            .pdf-sleep-table td:first-child {
-                text-align: left;
-                font-weight: 700;
-                color: #59665d;
+            .pdf-wake-summary strong {
+                font-size: 10px;
+                color: #286b47;
+            }
+
+            .pdf-wake-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 0.6mm 2mm;
+            }
+
+            .pdf-wake-item {
+                display: flex;
+                justify-content: space-between;
+                font-size: 7px;
+                color: #59655c;
+                border-bottom: 1px solid #edf0ed;
+                padding-bottom: 0.4mm;
+                white-space: nowrap;
+            }
+
+            .pdf-wake-item strong {
+                color: #286b47;
             }
 
             .pdf-note {
@@ -1781,27 +1544,15 @@ function createPdfReport(records, dailyRecords) {
             </div>
 
 
-            <!-- 수면 비교 -->
+            <!-- 기상 시간 -->
 
             <div class="pdf-section">
 
                 <div class="pdf-section-title">
-                    오후 수면과 증상 비교
+                    일별 기상 시간
                 </div>
 
-                ${sleepHtml}
-
-                <div
-                    style="
-                        margin-top: 3mm;
-                        font-size: 7.5px;
-                        color: #8a948d;
-                        line-height: 1.5;
-                    "
-                >
-                    ※ 오후 수면 기록이 있는 날짜를 대상으로
-                    13시 이후 발생한 증상을 비교합니다.
-                </div>
+                ${wakeHtml}
 
             </div>
 
@@ -2069,7 +1820,7 @@ async function loadReport() {
         }));
 
 
-        /* 오후 수면 기록 */
+        /* 기상 시간 기록 */
 
         const dailyRecordsSnapshot = await getDocs(
             collection(db, "dailyRecords")
@@ -2119,7 +1870,7 @@ async function loadReport() {
 
         updateDetailRecords(records);
 
-        updateSleepComparison(
+        updateWakeSection(
             records,
             dailyRecords
         );

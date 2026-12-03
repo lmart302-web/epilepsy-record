@@ -179,157 +179,115 @@ async function loadTodayRecords() {
 
 
 /* ========================================
-   오후 수면 기록 불러오기
+   기상 시간
 ======================================== */
 
-async function loadTodaySleepRecord() {
+const wakeDateInput = document.getElementById("wakeDate");
+const wakeTimeInput = document.getElementById("wakeTime");
+const saveWakeButton = document.getElementById("saveWakeButton");
+const wakeStatus = document.getElementById("wakeStatus");
 
-    const sleepYesButton =
-        document.getElementById("sleepYesButton");
 
-    const sleepNoButton =
-        document.getElementById("sleepNoButton");
+function formatDateLabel(dateKey) {
 
-    const sleepStatus =
-        document.getElementById("sleepStatus");
+    const [, month, day] = dateKey.split("-").map(Number);
 
-    if (!sleepYesButton || !sleepNoButton || !sleepStatus) {
+    return `${month}월 ${day}일`;
+}
+
+
+async function loadWakeRecord() {
+
+    const dateKey = wakeDateInput.value;
+
+    wakeTimeInput.value = "";
+
+    if (!dateKey) {
+        wakeStatus.textContent = "날짜를 선택해주세요.";
         return;
     }
 
-    const todayKey = getTodayKey();
-
     try {
 
-        const sleepRef = doc(
-            db,
-            "dailyRecords",
-            todayKey
+        const snapshot = await getDoc(
+            doc(db, "dailyRecords", dateKey)
         );
 
-        const snapshot = await getDoc(sleepRef);
+        const wakeTime =
+            snapshot.exists()
+                ? snapshot.data().wakeTime
+                : null;
 
-        sleepYesButton.classList.remove("selected");
-        sleepNoButton.classList.remove("selected");
+        if (wakeTime) {
 
-        if (!snapshot.exists()) {
+            wakeTimeInput.value = wakeTime;
 
-            sleepStatus.textContent =
-                "아직 기록하지 않았습니다.";
-
-            return;
-        }
-
-        const data = snapshot.data();
-
-        if (data.postLunchSleep === true) {
-
-            sleepYesButton.classList.add("selected");
-            sleepStatus.textContent = "오늘 오후 수면함";
-
-        } else if (data.postLunchSleep === false) {
-
-            sleepNoButton.classList.add("selected");
-            sleepStatus.textContent = "오늘 오후 수면하지 않음";
+            wakeStatus.textContent =
+                `${formatDateLabel(dateKey)} 기상 ${wakeTime}`;
 
         } else {
 
-            sleepStatus.textContent =
+            wakeStatus.textContent =
                 "아직 기록하지 않았습니다.";
         }
 
     } catch (error) {
 
-        console.error("오후 수면 기록 불러오기 실패:", error);
+        console.error("기상 시간 불러오기 실패:", error);
 
-        sleepStatus.textContent =
+        wakeStatus.textContent =
             "기록을 불러오지 못했습니다.";
     }
 }
 
 
-/* ========================================
-   오후 수면 기록 저장
-======================================== */
+async function saveWakeRecord() {
 
-async function saveSleepRecord(slept) {
+    const dateKey = wakeDateInput.value;
+    const wakeTime = wakeTimeInput.value;
 
-    const sleepYesButton =
-        document.getElementById("sleepYesButton");
+    if (!dateKey || !wakeTime) {
 
-    const sleepNoButton =
-        document.getElementById("sleepNoButton");
+        alert("날짜와 기상 시간을 입력해주세요.");
 
-    const sleepStatus =
-        document.getElementById("sleepStatus");
+        return;
+    }
 
-    const todayKey = getTodayKey();
+    saveWakeButton.disabled = true;
 
     try {
 
-        sleepYesButton.disabled = true;
-        sleepNoButton.disabled = true;
-
-        const sleepRef = doc(
-            db,
-            "dailyRecords",
-            todayKey
-        );
-
         await setDoc(
-            sleepRef,
+            doc(db, "dailyRecords", dateKey),
             {
-                date: todayKey,
-                postLunchSleep: slept,
+                date: dateKey,
+                wakeTime,
                 updatedAt: serverTimestamp()
             },
             { merge: true }
         );
 
-        sleepYesButton.classList.toggle(
-            "selected",
-            slept === true
-        );
-
-        sleepNoButton.classList.toggle(
-            "selected",
-            slept === false
-        );
-
-        sleepStatus.textContent = slept
-            ? "오늘 오후 수면함"
-            : "오늘 오후 수면하지 않음";
+        wakeStatus.textContent =
+            `${formatDateLabel(dateKey)} 기상 ${wakeTime} 저장됨`;
 
     } catch (error) {
 
-        console.error("오후 수면 기록 저장 실패:", error);
+        console.error("기상 시간 저장 실패:", error);
 
-        alert("오후 수면 기록 저장에 실패했습니다.");
+        alert("기상 시간 저장에 실패했습니다.");
 
     } finally {
 
-        sleepYesButton.disabled = false;
-        sleepNoButton.disabled = false;
+        saveWakeButton.disabled = false;
     }
 }
 
 
-/* ========================================
-   오후 수면 버튼 이벤트
-======================================== */
+wakeDateInput.value = getTodayKey();
 
-document
-    .getElementById("sleepYesButton")
-    .addEventListener("click", () => {
-        saveSleepRecord(true);
-    });
+wakeDateInput.addEventListener("change", loadWakeRecord);
 
-
-document
-    .getElementById("sleepNoButton")
-    .addEventListener("click", () => {
-        saveSleepRecord(false);
-    });
+saveWakeButton.addEventListener("click", saveWakeRecord);
 
 
 /* ========================================
@@ -890,4 +848,4 @@ loadTodayRecords();
 
 loadLastRecord();
 
-loadTodaySleepRecord();
+loadWakeRecord();

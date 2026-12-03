@@ -500,7 +500,7 @@ saveButton.addEventListener(
             saveButton.disabled = false;
 
             saveButton.textContent =
-                "지난 증상 기록 저장";
+                "증상 기록 저장";
         }
 
     }

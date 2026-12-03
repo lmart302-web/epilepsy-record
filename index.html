@@ -10,65 +10,59 @@
     <link rel="stylesheet" href="./css/style.css">
 
     <style>
-        /* 오후 수면 기록 */
-        .sleep-record-section {
-            margin-top: 16px;
+        /* 기상 시간 기록 */
+        .wake-record-section {
+            margin-top: 0;
         }
 
-        .sleep-record-card {
+        .wake-record-card {
             padding: 20px;
         }
 
-        .sleep-record-title {
+        .wake-record-title {
             margin-bottom: 6px;
         }
 
-        .sleep-record-description {
-            margin: 0 0 16px;
+        .wake-record-description {
+            margin: 0 0 14px;
             color: #666;
             font-size: 14px;
         }
 
-        /* 수면 선택 토글 */
-        .sleep-choice-grid {
+        .wake-input-row {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0;
-            border: 1px solid #ddd;
-            border-radius: 12px;
-            overflow: hidden;
-            background: #f5f5f5;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
         }
 
-        .sleep-choice-button {
+        .wake-input-row input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px 10px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            background: #fff;
+            font-size: 15px;
+        }
+
+        .wake-save-button {
+            width: 100%;
+            padding: 14px;
             border: 0;
-            border-radius: 0;
-            background: #f5f5f5;
-            color: #777;
-            padding: 14px 10px;
+            border-radius: 12px;
+            background: #222;
+            color: #fff;
             font-size: 15px;
             font-weight: 600;
             cursor: pointer;
-            transition:
-                background-color 0.15s ease,
-                color 0.15s ease;
         }
 
-        .sleep-choice-button + .sleep-choice-button {
-            border-left: 1px solid #ddd;
+        .wake-save-button:disabled {
+            opacity: 0.5;
         }
 
-        .sleep-choice-button.selected {
-            background: #222;
-            color: #fff;
-        }
-
-        .sleep-choice-button.selected::before {
-            content: "✓ ";
-            font-weight: 700;
-        }
-
-        .sleep-status {
+        .wake-status {
             margin-top: 10px;
             font-size: 13px;
             color: #777;
@@ -120,68 +114,51 @@
                 <button
                     type="button"
                     class="record-main-button"
-                    onclick="location.href='record.html'"
+                    onclick="location.href='manual.html'"
                 >
                     <span class="record-main-icon">+</span>
 
                     <span class="record-main-text">
-                        <strong>증상 기록 시작</strong>
-                        <small>지금 증상이 시작되면</small>
+                        <strong>증상 기록</strong>
+                        <small>발생 시간과 내용을 입력</small>
                     </span>
 
                     <span class="record-main-arrow">→</span>
                 </button>
 
-                <button
-                    type="button"
-                    class="manual-record-button"
-                    onclick="location.href='manual.html'"
-                >
-                    <span class="manual-record-icon">✎</span>
-
-                    <span>
-                        <strong>지난 증상 수동 입력</strong>
-                        <small>놓친 기록을 직접 입력</small>
-                    </span>
-                </button>
-
             </div>
         </section>
 
-        <!-- 오후 수면 기록 -->
-        <section class="today-card sleep-record-section">
-            <div class="sleep-record-card">
+        <!-- 기상 시간 기록 -->
+        <section class="today-card wake-record-section">
+            <div class="wake-record-card">
 
-                <h2 class="sleep-record-title">오후 수면 기록</h2>
+                <h2 class="wake-record-title">기상 시간</h2>
 
-                <p class="sleep-record-description">
-                    오늘 점심 식사 후 수면했나요?
+                <p class="wake-record-description">
+                    일어난 시간을 기록하세요.
                 </p>
 
-                <div class="sleep-choice-grid">
-                    <button
-                        type="button"
-                        class="sleep-choice-button"
-                        id="sleepYesButton"
-                    >
-                        수면함
-                    </button>
-
-                    <button
-                        type="button"
-                        class="sleep-choice-button"
-                        id="sleepNoButton"
-                    >
-                        수면하지 않음
-                    </button>
+                <div class="wake-input-row">
+                    <input type="date" id="wakeDate">
+                    <input type="time" id="wakeTime">
                 </div>
 
-                <div class="sleep-status" id="sleepStatus">
+                <button
+                    type="button"
+                    class="wake-save-button"
+                    id="saveWakeButton"
+                >
+                    기상 시간 저장
+                </button>
+
+                <div class="wake-status" id="wakeStatus">
                     아직 기록하지 않았습니다.
                 </div>
 
             </div>
         </section>
+
 
         <!-- 오늘의 증상 -->
         <section class="recent-section">
@@ -324,6 +301,7 @@
                 <div class="edit-choice-grid" id="editAfterChoices">
 
                     <button type="button" class="edit-choice-button" data-after="즉시 회복">즉시 회복</button>
+                    <button type="button" class="edit-choice-button" data-after="1분 이내 회복">1분 이내 회복</button>
                     <button type="button" class="edit-choice-button" data-after="소리내어 웃음">소리내어 웃음</button>
                     <button type="button" class="edit-choice-button" data-after="의미없는 말하기">의미없는 말하기</button>
                     <button type="button" class="edit-choice-button" data-after="침흘림 증가">침흘림 증가</button>
